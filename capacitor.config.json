@@ -1,0 +1,8 @@
+{
+  "appId": "com.rfm.musalli",
+  "appName": "المصلى",
+  "webDir": "www",
+  "backgroundColor": "#031412",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}
