@@ -1,0 +1,68 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Bundle fonts (offline use)
+        run: |
+          npm install --no-save @fontsource/readex-pro @fontsource/amiri
+          mkdir -p www/fonts
+          cp "$(find node_modules/@fontsource/readex-pro/files -name 'readex-pro-arabic-400-normal.woff2' | head -1)" www/fonts/readex-400.woff2 || true
+          cp "$(find node_modules/@fontsource/readex-pro/files -name 'readex-pro-arabic-600-normal.woff2' | head -1)" www/fonts/readex-600.woff2 || true
+          cp "$(find node_modules/@fontsource/amiri/files -name 'amiri-arabic-400-normal.woff2' | head -1)" www/fonts/amiri-400.woff2 || true
+          cp "$(find node_modules/@fontsource/amiri/files -name 'amiri-arabic-700-normal.woff2' | head -1)" www/fonts/amiri-700.woff2 || true
+          ls -la www/fonts
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Apply icon, theme and permissions
+        run: python3 scripts/patch_android.py
+
+      - name: Sync web assets
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Al-Musalli.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Al-Musalli-APK
+          path: Al-Musalli.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" Al-Musalli.apk \
+            --title "المصلى v1.0.${{ github.run_number }}" \
+            --notes "تحميل ملف Al-Musalli.apk وتثبيته على أندرويد."
